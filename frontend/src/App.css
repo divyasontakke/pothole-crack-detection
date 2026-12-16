@@ -1,0 +1,305 @@
+
+#root {
+  min-height: 100vh;
+}
+
+.app {
+  min-height: 100vh;
+  background: #f4f7fb;
+  color: #172033;
+}
+
+.navbar {
+  height: 70px;
+  background: #101d35;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8%;
+}
+
+.brand {
+  font-size: 21px;
+  font-weight: 700;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.nav-label {
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+.container {
+  max-width: 900px;
+  margin: auto;
+  padding: 45px 20px;
+}
+
+.hero {
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.eyebrow {
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.hero h1 {
+  font-size: 36px;
+  margin: 12px 0;
+}
+
+.subtitle,
+.section-description {
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.upload-card,
+.results-card {
+  background: white;
+  padding: 30px;
+  border-radius: 16px;
+  box-shadow: 0 5px 25px rgba(15, 23, 42, 0.06);
+  margin-bottom: 25px;
+}
+
+.upload-card h2,
+.results-card h2 {
+  margin-top: 0;
+}
+
+.upload-area {
+  border: 2px dashed #94a3b8;
+  border-radius: 12px;
+  padding: 35px 15px;
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  color: #475569;
+  background: #f8fafc;
+}
+
+.upload-area:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.upload-icon {
+  font-size: 35px;
+}
+
+.preview-section {
+  margin-top: 25px;
+}
+
+.preview-image {
+  width: 100%;
+  max-height: 350px;
+  object-fit: contain;
+  background: #e2e8f0;
+  border-radius: 10px;
+}
+
+.detect-button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 25px;
+  border: none;
+  border-radius: 9px;
+  background: #2563eb;
+  color: white;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.detect-button:hover {
+  background: #1d4ed8;
+}
+
+.detect-button:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
+.error-message {
+  color: #dc2626;
+  margin-top: 15px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin: 25px 0;
+}
+
+.summary-item {
+  background: #f1f5f9;
+  padding: 18px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summary-item span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.summary-item strong {
+  font-size: 20px;
+}
+
+.detection-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detection-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.detection-item h3 {
+  margin: 0 0 8px;
+  text-transform: capitalize;
+}
+
+.detection-item p {
+  margin: 5px 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.severity {
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.severity.minor {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.severity.moderate {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.severity.severe {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.no-detection {
+  padding: 20px;
+  background: #f0fdf4;
+  color: #166534;
+  border-radius: 10px;
+}
+
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .navbar {
+    padding: 0 5%;
+  }
+
+  .nav-label {
+    display: none;
+  }
+
+  .hero h1 {
+    font-size: 27px;
+  }
+
+  .upload-card,
+  .results-card {
+    padding: 20px;
+  }
+
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.image-overlay-container {
+  position: relative;
+  width: 100%;
+  margin-top: 15px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #e2e8f0;
+}
+
+.image-overlay-container .preview-image {
+  display: block;
+  width: 100%;
+  max-height: none;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.segmentation-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.mask-legend {
+  display: flex;
+  gap: 20px;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pothole-legend {
+  color: #ef3030;
+}
+
+.crack-legend {
+  color: #e68a00;
+}
+
+.download-button {
+  background: #15803d;
+  color: white;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin: 10px 0 20px;
+  font-weight: 600;
+}
+
+.download-button:hover {
+  background: #166534;
+}

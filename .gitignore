@@ -16,3 +16,7 @@ runs/
 *.pt
 *.onnx
 *.zip
+
+# Frontend
+frontend/node_modules/
+frontend/dist/

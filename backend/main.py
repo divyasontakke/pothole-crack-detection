@@ -105,7 +105,7 @@ async def predict(file: UploadFile = File(...)):
 
     results = model.predict(
         source=image_array,
-        imgsz=640,
+        imgsz=416,
         conf=0.25,
         verbose=False
     )
