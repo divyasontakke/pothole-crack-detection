@@ -162,11 +162,94 @@ async def predict(file: UploadFile = File(...)):
                 "severity": severity
             })
 
+
+@app.post("/predict-frame")
+async def predict_frame(file: UploadFile = File(...)):
+
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(
+            status_code=400,
+            detail="Please send a valid camera frame."
+        )
+
+    contents = await file.read()
+
+    if not contents:
+        raise HTTPException(
+            status_code=400,
+            detail="Camera frame is empty."
+        )
+
+    try:
+        image = Image.open(BytesIO(contents)).convert("RGB")
+        image_array = np.array(image)
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="Unable to read camera frame."
+        )
+
+    height, width = image_array.shape[:2]
+
+    start_time = time.perf_counter()
+
+    results = model.predict(
+        source=image_array,
+        imgsz=416,
+        conf=0.25,
+        verbose=False
+    )
+
+    inference_time = (time.perf_counter() - start_time) * 1000
+
+    result = results[0]
+    detections = []
+
+    if result.boxes is not None and result.masks is not None:
+
+        for i in range(len(result.boxes)):
+
+            class_id = int(result.boxes.cls[i].item())
+            class_name = model.names[class_id]
+            confidence = float(result.boxes.conf[i].item())
+
+            x1, y1, x2, y2 = (
+                result.boxes.xyxy[i].cpu().numpy().tolist()
+            )
+
+            polygon = result.masks.xy[i].tolist()
+
+            mask = result.masks.data[i].cpu().numpy()
+
+            resized_mask = cv2.resize(
+                mask.astype(np.uint8),
+                (width, height),
+                interpolation=cv2.INTER_NEAREST
+            )
+
+            mask_area = int(np.count_nonzero(resized_mask))
+            area_percent = (mask_area / (width * height)) * 100
+
+            detections.append({
+                "class": class_name,
+                "confidence": round(confidence, 4),
+                "bounding_box": {
+                    "x1": round(x1, 2),
+                    "y1": round(y1, 2),
+                    "x2": round(x2, 2),
+                    "y2": round(y2, 2)
+                },
+                "mask_polygon": polygon,
+                "mask_area_pixels": mask_area,
+                "mask_area_percent": round(area_percent, 4),
+                "severity": calculate_severity(area_percent)
+            })
+
     return {
-        "filename": file.filename,
         "image_width": width,
         "image_height": height,
         "total_detections": len(detections),
         "inference_time_ms": round(inference_time, 2),
         "detections": detections
     }
+

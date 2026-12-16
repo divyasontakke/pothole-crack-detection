@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import "./App.css";
 
 function App() {
@@ -8,6 +8,18 @@ function App() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Camera states
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const [cameraDetections, setCameraDetections] = useState([]);
+  const [cameraInferenceTime, setCameraInferenceTime] = useState(0);
+  const [cameraFps, setCameraFps] = useState(0);
+
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const streamRef = useRef(null);
+  const cameraActiveRef = useRef(false);
 
   const handleFileChange = (event) => {
     const selectedFile = event.target.files[0];
@@ -111,6 +123,195 @@ function App() {
     image.src = preview;
   };
 
+  // Start camera
+  const startCamera = async () => {
+    try {
+      setCameraError("");
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Camera access requires localhost or HTTPS.");
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+        },
+        audio: false,
+      });
+
+      streamRef.current = stream;
+      cameraActiveRef.current = true;
+      setCameraActive(true);
+    } catch (error) {
+      setCameraError(
+        error.message || "Unable to access camera. Please check permissions."
+      );
+    }
+  };
+
+  // Stop camera
+  const stopCamera = () => {
+    cameraActiveRef.current = false;
+
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+
+    setCameraActive(false);
+    setCameraDetections([]);
+    setCameraFps(0);
+  };
+
+  // Process camera frames
+  const processCameraFrames = async () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+
+    if (!video || !canvas) return;
+
+    let frameCount = 0;
+    let fpsStart = performance.now();
+
+    while (cameraActiveRef.current) {
+      try {
+        if (video.readyState < 2 || !video.videoWidth) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          continue;
+        }
+
+        const scale = Math.min(1, 640 / video.videoWidth);
+        const width = Math.round(video.videoWidth * scale);
+        const height = Math.round(video.videoHeight * scale);
+
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext("2d");
+
+        // Capture the current camera frame
+        const frameCanvas = document.createElement("canvas");
+        frameCanvas.width = width;
+        frameCanvas.height = height;
+
+        const frameContext = frameCanvas.getContext("2d");
+        frameContext.drawImage(video, 0, 0, width, height);
+
+        const blob = await new Promise((resolve) =>
+          frameCanvas.toBlob(resolve, "image/jpeg", 0.75)
+        );
+
+        if (!blob) continue;
+
+        const formData = new FormData();
+        formData.append("file", blob, "camera-frame.jpg");
+
+        const response = await fetch(
+          "http://127.0.0.1:8000/predict-frame",
+          {
+            method: "POST",
+            body: formData,
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Camera prediction request failed.");
+        }
+
+        const data = await response.json();
+
+        // Draw detected segmentation masks
+        ctx.clearRect(0, 0, width, height);
+
+        data.detections.forEach((detection) => {
+          const points = detection.mask_polygon;
+
+          if (!points || points.length < 3) return;
+
+          const color =
+            detection.class.toLowerCase() === "pothole"
+              ? "#ff3030"
+              : "#ff9900";
+
+          ctx.beginPath();
+          ctx.moveTo(points[0][0], points[0][1]);
+
+          points.slice(1).forEach(([x, y]) => {
+            ctx.lineTo(x, y);
+          });
+
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.globalAlpha = 0.45;
+          ctx.fill();
+
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+
+        setCameraDetections(data.detections);
+        setCameraInferenceTime(data.inference_time_ms);
+
+        frameCount++;
+
+        const now = performance.now();
+
+        if (now - fpsStart >= 1000) {
+          setCameraFps(
+            Number(
+              ((frameCount * 1000) / (now - fpsStart)).toFixed(1)
+            )
+          );
+
+          frameCount = 0;
+          fpsStart = now;
+        }
+      } catch (error) {
+        setCameraError(error.message || "Camera detection failed.");
+        cameraActiveRef.current = false;
+        break;
+      }
+
+      // Wait before processing the next frame
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  };
+
+  // Start camera processing when camera becomes active
+  useEffect(() => {
+    if (!cameraActive) return;
+
+    const video = videoRef.current;
+
+    if (video && streamRef.current) {
+      video.srcObject = streamRef.current;
+
+      video.play()
+        .then(() => processCameraFrames())
+        .catch(() => {
+          setCameraError("Unable to start camera preview.");
+          stopCamera();
+        });
+    }
+
+    return () => {
+      cameraActiveRef.current = false;
+    };
+  }, [cameraActive]);
+
+  // Cleanup camera when component unmounts
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
+
   return (
     <div className="app">
       <header className="navbar">
@@ -138,6 +339,102 @@ function App() {
           </p>
         </section>
 
+        {/* LIVE ROAD DETECTION SECTION */}
+        <section className="camera-card">
+          <h2>Live Road Detection</h2>
+
+          <p className="section-description">
+            Use your device camera to detect potholes and cracks in real time.
+          </p>
+
+          <div className="camera-stage">
+            <video
+              ref={videoRef}
+              className="camera-video"
+              autoPlay
+              muted
+              playsInline
+            />
+
+            <canvas
+              ref={canvasRef}
+              className="camera-overlay"
+            />
+
+            {!cameraActive && (
+              <div className="camera-placeholder">
+                <span>📷</span>
+                <p>Camera is currently stopped</p>
+              </div>
+            )}
+          </div>
+
+          <div className="camera-buttons">
+            {!cameraActive ? (
+              <button
+                className="start-camera"
+                onClick={startCamera}
+              >
+                Start Camera
+              </button>
+            ) : (
+              <button
+                className="stop-camera"
+                onClick={stopCamera}
+              >
+                Stop Camera
+              </button>
+            )}
+          </div>
+
+          {cameraError && (
+            <p className="error-message">{cameraError}</p>
+          )}
+
+          {cameraActive && (
+            <div className="camera-stats">
+              <div className="summary-item">
+                <span>Processing FPS</span>
+                <strong>{cameraFps}</strong>
+              </div>
+
+              <div className="summary-item">
+                <span>Inference Time</span>
+                <strong>{cameraInferenceTime} ms</strong>
+              </div>
+
+              <div className="summary-item">
+                <span>Detections</span>
+                <strong>{cameraDetections.length}</strong>
+              </div>
+            </div>
+          )}
+
+          {cameraDetections.length > 0 && (
+            <div className="detection-list">
+              {cameraDetections.map((detection, index) => (
+                <div className="detection-item" key={index}>
+                  <div>
+                    <h3>{detection.class}</h3>
+
+                    <p>
+                      Confidence:{" "}
+                      {(detection.confidence * 100).toFixed(2)}%
+                    </p>
+
+                    <p>Severity: {detection.severity}</p>
+                  </div>
+
+                  <span className={`severity ${detection.severity}`}>
+                    {detection.severity.toUpperCase()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* UPLOAD ROAD IMAGE SECTION */}
         <section className="upload-card">
           <h2>Upload Road Image</h2>
 
@@ -230,12 +527,11 @@ function App() {
           </button>
 
           {error && (
-            <p className="error-message">
-              {error}
-            </p>
+            <p className="error-message">{error}</p>
           )}
         </section>
 
+        {/* DETECTION RESULTS SECTION */}
         {result && (
           <section className="results-card">
             <h2>Detection Results</h2>
@@ -290,9 +586,7 @@ function App() {
                       </p>
                     </div>
 
-                    <span
-                      className={`severity ${detection.severity}`}
-                    >
+                    <span className={`severity ${detection.severity}`}>
                       {detection.severity.toUpperCase()}
                     </span>
                   </div>
