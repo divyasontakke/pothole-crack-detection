@@ -2,10 +2,24 @@
 import sqlite3
 from pathlib import Path
 import math
+import os
 
-# Store the database inside the backend folder
+
+# ==========================================
+# DATABASE PATH
+# ==========================================
+
 BASE_DIR = Path(__file__).resolve().parent
-DATABASE_PATH = BASE_DIR / "road_reports.db"
+
+DATABASE_PATH = Path(
+    os.getenv(
+        "DATABASE_PATH",
+        str(BASE_DIR / "road_reports.db")
+    )
+).expanduser()
+
+DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+
 
 
 def get_connection():

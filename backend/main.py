@@ -2,6 +2,7 @@
 from pathlib import Path
 from io import BytesIO
 import time
+import os
 
 import cv2
 import numpy as np
@@ -20,7 +21,11 @@ from backend.database import create_table, save_report, get_all_reports, find_du
 # ==========================================
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MODEL_PATH = BASE_DIR / "model" / "best.pt"
+
+MODEL_PATH = Path(
+    os.getenv("MODEL_PATH", str(BASE_DIR / "model" / "best.pt"))
+).expanduser()
+
 
 
 # ==========================================
