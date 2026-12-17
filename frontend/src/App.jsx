@@ -2,6 +2,8 @@
 import { useState, useRef, useEffect } from "react";
 import MapDashboard from "./MapDashboard";
 import "./App.css";
+const API_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
 function App() {
   const [file, setFile] = useState(null);
@@ -59,7 +61,7 @@ function App() {
     formData.append("file", file);
 
     try {
-      const response = await fetch("http://127.0.0.1:8000/predict", {
+      const response = await fetch(`${API_URL}/predict`, {
         method: "POST",
         body: formData,
       });
@@ -192,7 +194,7 @@ const handleReportCameraDetections = async () => {
 
     // Submit each detected damage separately
     for (const detection of cameraDetections) {
-      const response = await fetch("http://127.0.0.1:8000/reports", {
+      const response = await fetch(`${API_URL}/reports`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -327,7 +329,7 @@ const handleReportCameraDetections = async () => {
         formData.append("file", blob, "camera-frame.jpg");
 
         const response = await fetch(
-          "http://127.0.0.1:8000/predict-frame",
+          `${API_URL}/predict-frame`,
           {
             method: "POST",
             body: formData,
