@@ -394,3 +394,37 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+.report-section {
+  margin-top: 20px;
+}
+
+.report-button {
+  width: 100%;
+  padding: 15px;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.report-button:hover {
+  background: #1d4ed8;
+}
+
+.report-button:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
+.report-success {
+  margin-top: 15px;
+  padding: 12px;
+  background: #dcfce7;
+  color: #166534;
+  border-radius: 8px;
+  font-weight: 600;
+}

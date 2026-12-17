@@ -16,11 +16,17 @@ function App() {
   const [cameraInferenceTime, setCameraInferenceTime] = useState(0);
   const [cameraFps, setCameraFps] = useState(0);
 
+  // Report states
+  const [reporting, setReporting] = useState(false);
+  const [reportMessage, setReportMessage] = useState("");
+  const [reportError, setReportError] = useState("");
+
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
   const cameraActiveRef = useRef(false);
 
+  // Handle image selection
   const handleFileChange = (event) => {
     const selectedFile = event.target.files[0];
 
@@ -37,6 +43,7 @@ function App() {
     setError("");
   };
 
+  // Predict uploaded image
   const handlePredict = async () => {
     if (!file) {
       setError("Please upload a road image first.");
@@ -73,6 +80,7 @@ function App() {
     }
   };
 
+  // Download annotated image
   const handleDownload = async () => {
     if (!preview || !result) return;
 
@@ -123,10 +131,118 @@ function App() {
     image.src = preview;
   };
 
+  // Get the current GPS location
+  const getCurrentLocation = () => {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        reject(
+          new Error("GPS location is not supported by this browser.")
+        );
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          resolve({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          });
+        },
+        (error) => {
+          let message = "Unable to get your GPS location.";
+
+          if (error.code === 1) {
+            message =
+              "Location permission denied. Please allow location access.";
+          } else if (error.code === 2) {
+            message = "GPS location is unavailable.";
+          } else if (error.code === 3) {
+            message = "GPS request timed out. Please try again.";
+          }
+
+          reject(new Error(message));
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 0,
+        }
+      );
+    });
+  };
+
+
+// Submit camera detections as road-damage reports
+const handleReportCameraDetections = async () => {
+  if (cameraDetections.length === 0) {
+    setReportError("No road damage detected to report.");
+    return;
+  }
+
+  setReporting(true);
+  setReportMessage("");
+  setReportError("");
+
+  let successfulReports = 0;
+
+  try {
+    // Get the device's current GPS coordinates
+    const location = await getCurrentLocation();
+
+    // Submit each detected damage separately
+    for (const detection of cameraDetections) {
+      const response = await fetch("http://127.0.0.1:8000/reports", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          damage_type: detection.class.toLowerCase(),
+          severity: detection.severity.toLowerCase(),
+          confidence: detection.confidence,
+          latitude: location.latitude,
+          longitude: location.longitude,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          data.detail || "Failed to submit a report."
+        );
+      }
+
+      successfulReports++;
+    }
+
+    setReportMessage(
+      `${successfulReports} road-damage report(s) submitted successfully!`
+    );
+
+  } catch (error) {
+    if (successfulReports > 0) {
+      setReportMessage(
+        `${successfulReports} report(s) were saved before an error occurred.`
+      );
+    }
+
+    setReportError(
+      error.message || "Unable to submit damage report."
+    );
+
+  } finally {
+    setReporting(false);
+  }
+};
+
+
   // Start camera
   const startCamera = async () => {
     try {
       setCameraError("");
+      setReportMessage("");
+      setReportError("");
 
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error("Camera access requires localhost or HTTPS.");
@@ -163,6 +279,7 @@ function App() {
     setCameraActive(false);
     setCameraDetections([]);
     setCameraFps(0);
+    setCameraInferenceTime(0);
   };
 
   // Process camera frames
@@ -410,27 +527,57 @@ function App() {
             </div>
           )}
 
+          {/* CAMERA DETECTION LIST */}
           {cameraDetections.length > 0 && (
-            <div className="detection-list">
-              {cameraDetections.map((detection, index) => (
-                <div className="detection-item" key={index}>
-                  <div>
-                    <h3>{detection.class}</h3>
+            <>
+              <div className="detection-list">
+                {cameraDetections.map((detection, index) => (
+                  <div className="detection-item" key={index}>
+                    <div>
+                      <h3>{detection.class}</h3>
 
-                    <p>
-                      Confidence:{" "}
-                      {(detection.confidence * 100).toFixed(2)}%
-                    </p>
+                      <p>
+                        Confidence:{" "}
+                        {(detection.confidence * 100).toFixed(2)}%
+                      </p>
 
-                    <p>Severity: {detection.severity}</p>
+                      <p>Severity: {detection.severity}</p>
+                    </div>
+
+                    <span className={`severity ${detection.severity}`}>
+                      {detection.severity.toUpperCase()}
+                    </span>
                   </div>
+                ))}
+              </div>
 
-                  <span className={`severity ${detection.severity}`}>
-                    {detection.severity.toUpperCase()}
-                  </span>
-                </div>
-              ))}
-            </div>
+              {/* REPORT DETECTED DAMAGE BUTTON */}
+              <div className="report-section">
+                <button
+                  className="report-button"
+                  onClick={handleReportCameraDetections}
+                  disabled={reporting}
+                >
+                  {reporting
+                    ? "Submitting Reports..."
+                    : "Report Detected Damage"}
+                </button>
+              </div>
+            </>
+          )}
+
+          {/* REPORT SUCCESS MESSAGE */}
+          {reportMessage && (
+            <p className="report-success">
+              {reportMessage}
+            </p>
+          )}
+
+          {/* REPORT ERROR MESSAGE */}
+          {reportError && (
+            <p className="error-message">
+              {reportError}
+            </p>
           )}
         </section>
 
