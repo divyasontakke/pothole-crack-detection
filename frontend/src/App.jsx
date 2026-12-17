@@ -1,5 +1,6 @@
 
 import { useState, useRef, useEffect } from "react";
+import MapDashboard from "./MapDashboard";
 import "./App.css";
 
 function App() {
@@ -455,6 +456,8 @@ const handleReportCameraDetections = async () => {
             and YOLOv8 segmentation.
           </p>
         </section>
+
+        <MapDashboard />
 
         {/* LIVE ROAD DETECTION SECTION */}
         <section className="camera-card">
