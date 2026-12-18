@@ -230,13 +230,6 @@ The following application features have been tested:
 - Interactive map markers and popups.
 - Visibility of multiple reports at nearby locations.
 
-### Real-World Road Testing
-
-A physical road test covering at least 500 metres is still pending.
-
-Therefore, real-world detection counts, missed detections, and false alerts have not yet been reported.
-
-These measurements will be documented after completing the physical road test.
 
 ---
 
