@@ -12,23 +12,28 @@ import "./MapDashboard.css";
 const API_URL =
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
+// Automatically fit map to report locations
 function MapAutoFit({ reports }) {
   const map = useMap();
 
   useEffect(() => {
     if (reports.length > 0) {
       const bounds = reports.map((report) => [
-        report.latitude,
-        report.longitude,
+        Number(report.latitude),
+        Number(report.longitude),
       ]);
 
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+      map.fitBounds(bounds, {
+        padding: [40, 40],
+        maxZoom: 15,
+      });
     }
   }, [reports, map]);
 
   return null;
 }
 
+// Get marker color based on severity
 function getSeverityColor(severity) {
   switch (severity?.toLowerCase()) {
     case "severe":
@@ -47,6 +52,7 @@ function MapDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Fetch reports from backend
   const fetchReports = async () => {
     try {
       const response = await fetch(`${API_URL}/reports`);
@@ -56,6 +62,7 @@ function MapDashboard() {
       }
 
       const data = await response.json();
+
       setReports(data.reports || []);
       setError("");
     } catch (err) {
@@ -65,6 +72,7 @@ function MapDashboard() {
     }
   };
 
+  // Fetch reports initially and refresh every 10 seconds
   useEffect(() => {
     fetchReports();
 
@@ -73,6 +81,7 @@ function MapDashboard() {
     return () => clearInterval(interval);
   }, []);
 
+  // Keep only reports with valid GPS coordinates
   const validReports = reports.filter(
     (report) =>
       Number.isFinite(Number(report.latitude)) &&
@@ -83,6 +92,42 @@ function MapDashboard() {
       Number(report.longitude) <= 180
   );
 
+  // Separate markers visually when reports share GPS coordinates
+  const markerPositions = new Map();
+  const reportsByLocation = new Map();
+
+  validReports.forEach((report) => {
+    const latitude = Number(report.latitude);
+    const longitude = Number(report.longitude);
+    const locationKey = `${latitude},${longitude}`;
+
+    if (!reportsByLocation.has(locationKey)) {
+      reportsByLocation.set(locationKey, []);
+    }
+
+    reportsByLocation.get(locationKey).push(report);
+  });
+
+  reportsByLocation.forEach((group) => {
+    group.forEach((report, index) => {
+      const latitude = Number(report.latitude);
+      const longitude = Number(report.longitude);
+
+      if (group.length === 1) {
+        markerPositions.set(report.id, [latitude, longitude]);
+      } else {
+        const angle = (2 * Math.PI * index) / group.length;
+        const offset = 0.0005;
+
+        markerPositions.set(report.id, [
+          latitude + Math.sin(angle) * offset,
+          longitude + Math.cos(angle) * offset,
+        ]);
+      }
+    });
+  });
+
+  // Calculate dashboard statistics
   const severeCount = validReports.filter(
     (report) => report.severity === "severe"
   ).length;
@@ -153,9 +198,15 @@ function MapDashboard() {
       </div>
 
       <div className="map-legend">
-        <span><i className="legend-dot severe-dot" /> Severe</span>
-        <span><i className="legend-dot moderate-dot" /> Moderate</span>
-        <span><i className="legend-dot minor-dot" /> Minor</span>
+        <span>
+          <i className="legend-dot severe-dot" /> Severe
+        </span>
+        <span>
+          <i className="legend-dot moderate-dot" /> Moderate
+        </span>
+        <span>
+          <i className="legend-dot minor-dot" /> Minor
+        </span>
       </div>
 
       {loading ? (
@@ -177,10 +228,7 @@ function MapDashboard() {
           {validReports.map((report) => (
             <CircleMarker
               key={report.id}
-              center={[
-                Number(report.latitude),
-                Number(report.longitude),
-              ]}
+              center={markerPositions.get(report.id)}
               radius={9}
               pathOptions={{
                 color: getSeverityColor(report.severity),
@@ -191,13 +239,10 @@ function MapDashboard() {
             >
               <Popup>
                 <div className="report-popup">
-                  <h3>
-                    {report.damage_type?.toUpperCase()}
-                  </h3>
+                  <h3>{report.damage_type?.toUpperCase()}</h3>
 
                   <p>
-                    <strong>Severity:</strong>{" "}
-                    {report.severity}
+                    <strong>Severity:</strong> {report.severity}
                   </p>
 
                   <p>
@@ -216,8 +261,7 @@ function MapDashboard() {
                   </p>
 
                   <p>
-                    <strong>Reported:</strong>{" "}
-                    {report.created_at}
+                    <strong>Reported:</strong> {report.created_at}
                   </p>
                 </div>
               </Popup>
