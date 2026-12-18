@@ -117,7 +117,7 @@ function MapDashboard() {
         markerPositions.set(report.id, [latitude, longitude]);
       } else {
         const angle = (2 * Math.PI * index) / group.length;
-        const offset = 0.0005;
+        const offset = 0.0003;
 
         markerPositions.set(report.id, [
           latitude + Math.sin(angle) * offset,
