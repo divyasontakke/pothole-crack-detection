@@ -240,6 +240,63 @@ const handleReportCameraDetections = async () => {
 };
 
 
+// Submit browser-uploaded detections as road-damage reports
+const handleReportUploadedDetections = async () => {
+  if (!result || !result.detections || result.detections.length === 0) {
+    setReportError("No road damage detected to report.");
+    return;
+  }
+
+  setReporting(true);
+  setReportMessage("");
+  setReportError("");
+
+  let successfulReports = 0;
+
+  try {
+    // Get current GPS coordinates
+    const location = await getCurrentLocation();
+
+    // Submit each detected pothole or crack
+    for (const detection of result.detections) {
+      const response = await fetch(`${API_URL}/reports`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          damage_type: detection.class.toLowerCase(),
+          severity: detection.severity.toLowerCase(),
+          confidence: detection.confidence,
+          latitude: location.latitude,
+          longitude: location.longitude,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Failed to submit a report.");
+      }
+
+      successfulReports++;
+    }
+
+    setReportMessage(
+      `${successfulReports} road-damage report(s) submitted successfully!`
+    );
+
+  } catch (error) {
+    setReportError(
+      error.message || "Unable to submit damage report."
+    );
+  } finally {
+    setReporting(false);
+  }
+};
+
+
+
   // Start camera
   const startCamera = async () => {
     try {
@@ -743,6 +800,21 @@ const handleReportCameraDetections = async () => {
                     </span>
                   </div>
                 ))}
+              </div>
+            )}
+                  
+
+            {result.detections.length > 0 && (
+              <div className="report-actions">
+                <button
+                  className="detect-button"
+                  onClick={handleReportUploadedDetections}
+                  disabled={reporting}
+                >
+                  {reporting
+                    ? "Submitting Reports..."
+                    : "Submit Road Damage Report"}
+                </button>
               </div>
             )}
           </section>
