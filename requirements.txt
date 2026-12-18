@@ -7,5 +7,4 @@ pillow
 numpy
 opencv-python-headless
 pydantic
-streamlit
-streamlit-geolocation
+
