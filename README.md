@@ -279,18 +279,9 @@ training/training_report.md
 
 ## 12. Demo Video
 
-**RoadGuard AI – Live Demonstration**
+**RoadGuard AI – Demonstration**
 
-[Add your Google Drive or YouTube demo video link here after recording.]
-
-The demonstration will showcase:
-
-- Live camera-based pothole and crack detection.
-- Segmentation masks.
-- GPS-based report submission.
-- Severity classification.
-- Reports appearing on the interactive dashboard.
-- Map markers and report details.
+Demo video link:  https://drive.google.com/drive/folders/11HnEbh5CglR4fa7Vf1MvxVFZlubBH4Iy
 
 ---
 
